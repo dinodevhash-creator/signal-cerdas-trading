@@ -300,6 +300,7 @@ async def _run_instrument_backtest(req: BacktestRequest) -> BacktestResult:
             htf_candles=htf_candles,
             data_source=source_label,
             exit_mode=req.exit_mode,
+            account_type=req.account_type,
             initial_balance=req.initial_balance,
             risk_percent=req.risk_percent,
             include_spread=req.include_spread,

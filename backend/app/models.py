@@ -160,8 +160,12 @@ class SignalStatusCheck(BaseModel):
     checked_at_wib: str
 
 
+AccountType = Literal["USD", "USC"]
+
+
 class CalculatorRequest(BaseModel):
     instrument: str = "XAU/USD"
+    account_type: AccountType = "USD"
     balance_usd: float = Field(gt=0, default=1000.0)
     risk_percent: float = Field(gt=0, le=50, default=1.0)
     stop_loss_distance: float = Field(gt=0, default=50.0)
@@ -175,16 +179,27 @@ class CalculatorRequest(BaseModel):
 class CalculatorResult(BaseModel):
     instrument: str
     display_name: str
+    account_type: AccountType = "USD"
+    currency_unit: str = "USD"
+    lot_unit_label: str = "lot"
     current_price: float
     price_source: str
+    balance_account: float
     balance_usd: float
     risk_percent: float
     stop_loss_pips: float
     take_profit_pips: Optional[float]
     raw_lot_size: float
     recommended_lot_size: float
+    standard_lot_equivalent: float
+    pip_value_per_lot_account: float
+    pip_value_for_position_account: float
     pip_value_per_standard_lot: float
     pip_value_for_position: float
+    desired_risk_account: float
+    actual_risk_account: float
+    potential_profit_account: Optional[float]
+    required_margin_account: float
     desired_risk_usd: float
     actual_risk_usd: float
     actual_risk_percent: float
@@ -214,6 +229,7 @@ class BacktestRequest(BaseModel):
     instrument: str = Field(default="XAU/USD")
     style: TimeframeStyle = "h1"
     exit_mode: Literal["PARTIAL_BE", "TP1_CONSERVATIVE", "TP2_FULL"] = "PARTIAL_BE"
+    account_type: AccountType = "USD"
     initial_balance: float = Field(default=1000.0, gt=0)
     risk_percent: float = Field(default=1.0, gt=0, le=10.0)
     include_spread: bool = True
@@ -308,6 +324,7 @@ class BacktestMetrics(BaseModel):
 class BacktestResult(BaseModel):
     instrument: str
     display_name: str
+    account_type: AccountType = "USD"
     style: str
     timeframe: str
     htf_timeframe: str

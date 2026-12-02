@@ -176,6 +176,7 @@ def run_walk_forward_backtest(
     htf_candles: List[Candle],
     data_source: str,
     exit_mode: ExitMode = "PARTIAL_BE",
+    account_type: Literal["USD", "USC"] = "USD",
     initial_balance: float = 1000.0,
     risk_percent: float = 1.0,
     include_spread: bool = True,
@@ -461,6 +462,7 @@ def run_walk_forward_backtest(
     return BacktestResult(
         instrument=spec.id,
         display_name=spec.display_name,
+        account_type=account_type,
         style=style.id,
         timeframe=style.timeframe_label,
         htf_timeframe=style.htf_label,

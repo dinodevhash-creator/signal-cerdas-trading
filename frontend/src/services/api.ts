@@ -256,7 +256,43 @@ export const api = {
           `Pada mode GitHub Pages (statis), backtest pra-hitung tersedia lengkap untuk XAU/USD (M1–W1) dan 5 instrumen utama H1. Jalankan backend FastAPI untuk kombinasi kustom lainnya.`,
         );
       }
-      return found;
+      const acctType = payload.account_type ?? 'USD';
+      const baseBal = found.metrics.initial_balance || 1000;
+      const scale = payload.initial_balance > 0 ? payload.initial_balance / baseBal : 1;
+      const r2 = (n: number) => Number((n * scale).toFixed(2));
+      return {
+        ...found,
+        account_type: acctType,
+        metrics: {
+          ...found.metrics,
+          initial_balance: r2(found.metrics.initial_balance),
+          final_balance: r2(found.metrics.final_balance),
+          net_profit_usd: r2(found.metrics.net_profit_usd),
+          max_drawdown_usd: r2(found.metrics.max_drawdown_usd),
+          expectancy_usd: r2(found.metrics.expectancy_usd),
+        },
+        confidence_buckets: found.confidence_buckets.map((b) => ({
+          ...b,
+          net_profit_usd: r2(b.net_profit_usd),
+        })),
+        session_buckets: (found.session_buckets ?? []).map((b) => ({
+          ...b,
+          net_profit_usd: r2(b.net_profit_usd),
+        })),
+        direction_buckets: (found.direction_buckets ?? []).map((b) => ({
+          ...b,
+          net_profit_usd: r2(b.net_profit_usd),
+        })),
+        equity_curve: found.equity_curve.map((pt) => ({
+          ...pt,
+          balance: r2(pt.balance),
+        })),
+        trades: found.trades.map((t) => ({
+          ...t,
+          pnl_usd: r2(t.pnl_usd),
+          balance_after: r2(t.balance_after),
+        })),
+      };
     }
     return requestJson<BacktestResult>('/api/signals/backtest', {
       method: 'POST',
@@ -357,6 +393,22 @@ export function formatUsd(value: number | null | undefined): string {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   })}`;
+}
+
+export function formatMoney(
+  value: number | null | undefined,
+  accountType: 'USD' | 'USC' = 'USD',
+): string {
+  if (value === null || value === undefined || Number.isNaN(value)) return '—';
+  const formatted = Math.abs(value).toLocaleString('en-US', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+  const sign = value < 0 ? '-' : '';
+  if (accountType === 'USC') {
+    return `${sign}${formatted} USC`;
+  }
+  return `${sign}$${formatted}`;
 }
 
 export function formatIdr(value: number | null | undefined): string {

@@ -15,8 +15,9 @@ import {
   Loader2,
   ShieldCheck,
 } from 'lucide-react';
-import { api, formatPrice, formatUsd } from '../services/api';
+import { api, formatMoney, formatPrice, formatUsd } from '../services/api';
 import type {
+  AccountType,
   BacktestExitMode,
   BacktestResult,
   BenchmarkSummaryItem,
@@ -114,6 +115,7 @@ export function SignalBacktest({ instruments }: SignalBacktestProps) {
   const [instrument, setInstrument] = useState('XAU/USD');
   const [style, setStyle] = useState<TradingStyle>('h1');
   const [exitMode, setExitMode] = useState<BacktestExitMode>('PARTIAL_BE');
+  const [accountType, setAccountType] = useState<AccountType>('USD');
   const [initialBalance, setInitialBalance] = useState('1000');
   const [riskPercent, setRiskPercent] = useState('1');
   const [includeSpread, setIncludeSpread] = useState(true);
@@ -132,6 +134,8 @@ export function SignalBacktest({ instruments }: SignalBacktestProps) {
     targetInstrument = instrument,
     targetStyle = style,
     targetExit = exitMode,
+    targetAcct = accountType,
+    targetBal = initialBalance,
   ) => {
     setLoading(true);
     setError(null);
@@ -140,7 +144,8 @@ export function SignalBacktest({ instruments }: SignalBacktestProps) {
         instrument: targetInstrument,
         style: targetStyle,
         exit_mode: targetExit,
-        initial_balance: Math.max(100, parseFloat(initialBalance) || 1000),
+        account_type: targetAcct,
+        initial_balance: Math.max(100, parseFloat(targetBal) || (targetAcct === 'USC' ? 5000 : 1000)),
         risk_percent: Math.min(10, Math.max(0.1, parseFloat(riskPercent) || 1)),
         include_spread: includeSpread,
         use_intermarket_filter: useIntermarketFilter,
@@ -195,7 +200,7 @@ export function SignalBacktest({ instruments }: SignalBacktestProps) {
   };
 
   useEffect(() => {
-    void runSingleBacktest('XAU/USD', 'h1', 'PARTIAL_BE');
+    void runSingleBacktest('XAU/USD', 'h1', 'PARTIAL_BE', 'USD', '1000');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -207,6 +212,9 @@ export function SignalBacktest({ instruments }: SignalBacktestProps) {
   };
 
   const anyLoading = loading || loadingBenchmark || loadingGoldDeep;
+  const activeAcct: AccountType = result?.account_type ?? accountType;
+  const fmtAcct = (val: number) => formatMoney(val, activeAcct);
+  const fmtSignedAcct = (val: number) => `${val >= 0 ? '+' : ''}${formatMoney(val, activeAcct)}`;
 
   return (
     <div className="signal-stack">
@@ -215,7 +223,7 @@ export function SignalBacktest({ instruments }: SignalBacktestProps) {
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(165px, 1fr))',
             gap: 12,
             alignItems: 'end',
           }}
@@ -276,14 +284,38 @@ export function SignalBacktest({ instruments }: SignalBacktestProps) {
           </div>
 
           <div className="field-group">
+            <label htmlFor="bt-acct" className="field-label">
+              Tipe Akun
+            </label>
+            <select
+              id="bt-acct"
+              className="select-control"
+              value={accountType}
+              onChange={(e) => {
+                const next = e.target.value as AccountType;
+                setAccountType(next);
+                setInitialBalance(next === 'USC' ? '5000' : '1000');
+              }}
+            >
+              <option value="USD">USD Standar (USD)</option>
+              <option value="USC">USD Cent (USC)</option>
+            </select>
+          </div>
+
+          <div className="field-group">
             <label htmlFor="bt-balance" className="field-label">
-              Modal Simulasi (USD)
+              <span>Modal ({accountType})</span>
+              {accountType === 'USC' && (
+                <span className="mono" style={{ color: 'var(--gold-primary)', fontWeight: 500 }}>
+                  = {formatUsd((parseFloat(initialBalance) || 0) / 100)}
+                </span>
+              )}
             </label>
             <input
               id="bt-balance"
               type="number"
               min="100"
-              step="100"
+              step={accountType === 'USC' ? '500' : '100'}
               className="input-control mono"
               value={initialBalance}
               onChange={(e) => setInitialBalance(e.target.value)}
@@ -711,7 +743,7 @@ export function SignalBacktest({ instruments }: SignalBacktestProps) {
             }}
           >
             <div className="panel panel-pad" style={{ padding: 14 }}>
-              <div className="metric-label">Net Profit (Simulasi)</div>
+              <div className="metric-label">Net Profit ({activeAcct})</div>
               <div
                 className="metric-val"
                 style={{
@@ -719,12 +751,12 @@ export function SignalBacktest({ instruments }: SignalBacktestProps) {
                   color: result.metrics.net_profit_usd >= 0 ? 'var(--bull-text)' : 'var(--bear-text)',
                 }}
               >
-                {result.metrics.net_profit_usd >= 0 ? '+' : ''}
-                {formatUsd(result.metrics.net_profit_usd)}
+                {fmtSignedAcct(result.metrics.net_profit_usd)}
               </div>
               <div style={{ fontSize: 11.5, color: 'var(--text-secondary)', marginTop: 2 }}>
                 {result.metrics.net_profit_percent >= 0 ? '+' : ''}
-                {result.metrics.net_profit_percent}% · Saldo akhir {formatUsd(result.metrics.final_balance)}
+                {result.metrics.net_profit_percent}% · Saldo akhir {fmtAcct(result.metrics.final_balance)}
+                {activeAcct === 'USC' && ` (${formatUsd(result.metrics.final_balance / 100)})`}
               </div>
             </div>
 
@@ -772,8 +804,7 @@ export function SignalBacktest({ instruments }: SignalBacktestProps) {
                 {result.metrics.expectancy_r.toFixed(3)}R
               </div>
               <div style={{ fontSize: 11.5, color: 'var(--text-secondary)', marginTop: 2 }}>
-                Rata-rata {result.metrics.expectancy_usd >= 0 ? '+' : ''}
-                {formatUsd(result.metrics.expectancy_usd)} / trade
+                Rata-rata {fmtSignedAcct(result.metrics.expectancy_usd)} / trade
               </div>
             </div>
 
@@ -783,7 +814,7 @@ export function SignalBacktest({ instruments }: SignalBacktestProps) {
                 -{result.metrics.max_drawdown_percent.toFixed(2)}%
               </div>
               <div style={{ fontSize: 11.5, color: 'var(--text-secondary)', marginTop: 2 }}>
-                -{formatUsd(result.metrics.max_drawdown_usd)} dari puncak saldo
+                -{fmtAcct(result.metrics.max_drawdown_usd)} dari puncak saldo
               </div>
             </div>
 
@@ -805,7 +836,7 @@ export function SignalBacktest({ instruments }: SignalBacktestProps) {
                 <div className="panel-header">
                   <div>
                     <h3 className="panel-title">
-                      Kurva Ekuitas · {result.display_name} ({result.timeframe} · {result.exit_mode})
+                      Kurva Ekuitas ({activeAcct}) · {result.display_name} ({result.timeframe} · {result.exit_mode})
                     </h3>
                     <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 2 }}>
                       Periode: {result.period_start_wib} → {result.period_end_wib} · Spread: {result.spread_pips_used} pip
@@ -852,8 +883,7 @@ export function SignalBacktest({ instruments }: SignalBacktestProps) {
                             color: s.net_profit_usd >= 0 ? 'var(--bull-text)' : 'var(--bear-text)',
                           }}
                         >
-                          {s.net_profit_usd >= 0 ? '+' : ''}
-                          {formatUsd(s.net_profit_usd)}
+                          {fmtSignedAcct(s.net_profit_usd)}
                         </div>
                         <div style={{ fontSize: 11.5, color: 'var(--text-secondary)', marginTop: 2 }}>
                           WR {s.win_rate}% · PF {s.profit_factor ?? '—'} · Avg {s.avg_r >= 0 ? '+' : ''}
@@ -910,8 +940,7 @@ export function SignalBacktest({ instruments }: SignalBacktestProps) {
                                 color: d.net_profit_usd >= 0 ? 'var(--bull-text)' : 'var(--bear-text)',
                               }}
                             >
-                              {d.net_profit_usd >= 0 ? '+' : ''}
-                              {formatUsd(d.net_profit_usd)}
+                              {fmtSignedAcct(d.net_profit_usd)}
                             </strong>
                           </span>
                         </div>
@@ -968,8 +997,7 @@ export function SignalBacktest({ instruments }: SignalBacktestProps) {
                                 bucket.net_profit_usd >= 0 ? 'var(--bull-text)' : 'var(--bear-text)',
                             }}
                           >
-                            {bucket.net_profit_usd >= 0 ? '+' : ''}
-                            {formatUsd(bucket.net_profit_usd)}
+                            {fmtSignedAcct(bucket.net_profit_usd)}
                           </strong>
                         </span>
                       </div>
@@ -1026,8 +1054,8 @@ export function SignalBacktest({ instruments }: SignalBacktestProps) {
                       <th>Hasil</th>
                       <th>Net Pip</th>
                       <th>R</th>
-                      <th>P/L ($)</th>
-                      <th>Saldo</th>
+                      <th>P/L ({activeAcct})</th>
+                      <th>Saldo ({activeAcct})</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1079,10 +1107,9 @@ export function SignalBacktest({ instruments }: SignalBacktestProps) {
                             color: t.pnl_usd >= 0 ? 'var(--bull-text)' : 'var(--bear-text)',
                           }}
                         >
-                          {t.pnl_usd >= 0 ? '+' : ''}
-                          {formatUsd(t.pnl_usd)}
+                          {fmtSignedAcct(t.pnl_usd)}
                         </td>
-                        <td className="mono">{formatUsd(t.balance_after)}</td>
+                        <td className="mono">{fmtAcct(t.balance_after)}</td>
                       </tr>
                     ))}
                   </tbody>

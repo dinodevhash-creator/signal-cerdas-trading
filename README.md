@@ -19,8 +19,9 @@ Aplikasi web analisa sinyal trading teknikal deterministik untuk **Emas (`XAU/US
    - **Signal Harian** untuk 5 instrumen utama + **Riwayat Analisa**.
 2. **Uji Coba (Walk-Forward Backtest)**
    - Simulasi *zero look-ahead bias*, aturan konservatif *worst-case intrabar SL*, spread realistis, 3 mode exit (`PARTIAL_BE`, `TP1_CONSERVATIVE`, `TP2_FULL`), Kurva Ekuitas, breakdown Sesi WIB, `BUY vs SELL`, dan panel **Audit Mendalam Gold (`XAU/USD`)**.
-3. **Kalkulator Trading Terintegrasi**
-   - Hitung ukuran lot (dibulatkan ke bawah per `0,01` lot), risiko aktual (`$` & `Rp`), nilai per pip, estimasi margin berdasarkan leverage (`1:30`–`1:2000`), dan rasio `R:R`.
+3. **Kalkulator Trading Terintegrasi (`USD Standar` & `USD Cent / USC`)**
+   - Mendukung akun **USD Standar** maupun **USD Cent (`USC` · `$1 = 100 USC`, `1 lot cent = 1 oz emas / 1.000 unit forex`)**.
+   - Hitung ukuran lot / lot cent (dibulatkan ke bawah per `0,01`), risiko aktual (`USC`, `$` & `Rp`), nilai per pip, estimasi margin berdasarkan leverage (`1:30`–`1:2000`), dan rasio `R:R`.
 4. **Jam Sesi Pasar Forex Real-Time (WIB)**
    - Status buka/tutup & hitung mundur sesi **Sydney**, **Tokyo**, **London**, **New York**, plus indikator **Overlap London–New York**.
 

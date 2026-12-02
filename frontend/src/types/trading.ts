@@ -151,8 +151,11 @@ export interface InstrumentInfo {
   data_note: string;
 }
 
+export type AccountType = 'USD' | 'USC';
+
 export interface CalculatorRequest {
   instrument: string;
+  account_type: AccountType;
   balance_usd: number;
   risk_percent: number;
   stop_loss_distance: number;
@@ -166,16 +169,27 @@ export interface CalculatorRequest {
 export interface CalculatorResult {
   instrument: string;
   display_name: string;
+  account_type: AccountType;
+  currency_unit: string;
+  lot_unit_label: string;
   current_price: number;
   price_source: string;
+  balance_account: number;
   balance_usd: number;
   risk_percent: number;
   stop_loss_pips: number;
   take_profit_pips: number | null;
   raw_lot_size: number;
   recommended_lot_size: number;
+  standard_lot_equivalent: number;
+  pip_value_per_lot_account: number;
+  pip_value_for_position_account: number;
   pip_value_per_standard_lot: number;
   pip_value_for_position: number;
+  desired_risk_account: number;
+  actual_risk_account: number;
+  potential_profit_account: number | null;
+  required_margin_account: number;
   desired_risk_usd: number;
   actual_risk_usd: number;
   actual_risk_percent: number;
@@ -205,6 +219,7 @@ export interface BacktestRequest {
   instrument: string;
   style: TradingStyle;
   exit_mode: BacktestExitMode;
+  account_type?: AccountType;
   initial_balance: number;
   risk_percent: number;
   include_spread: boolean;
@@ -299,6 +314,7 @@ export interface BacktestMetrics {
 export interface BacktestResult {
   instrument: string;
   display_name: string;
+  account_type?: AccountType;
   style: TradingStyle;
   timeframe: string;
   htf_timeframe: string;
