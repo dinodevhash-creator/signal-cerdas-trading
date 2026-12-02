@@ -4,7 +4,7 @@ from typing import List
 
 from fastapi import APIRouter, HTTPException, Query
 
-from app.config import INSTRUMENTS, TRADING_STYLES
+from app.config import CANONICAL_STYLE_IDS, INSTRUMENTS, TRADING_STYLES
 from app.engine.calculator import calculate_position_size
 from app.models import CalculatorRequest, CalculatorResult, InstrumentResponse
 from app.services.market_data import MarketDataError, fetch_latest_price
@@ -33,13 +33,13 @@ async def list_instruments() -> List[InstrumentResponse]:
 async def list_trading_styles() -> list[dict]:
     return [
         {
-            "id": style.id,
-            "label": style.label,
-            "timeframe": style.timeframe_label,
-            "htf": style.htf_label,
-            "description": style.description,
+            "id": TRADING_STYLES[sid].id,
+            "label": TRADING_STYLES[sid].label,
+            "timeframe": TRADING_STYLES[sid].timeframe_label,
+            "htf": TRADING_STYLES[sid].htf_label,
+            "description": TRADING_STYLES[sid].description,
         }
-        for style in TRADING_STYLES.values()
+        for sid in CANONICAL_STYLE_IDS
     ]
 
 

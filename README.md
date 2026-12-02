@@ -13,7 +13,7 @@ Aplikasi web analisa sinyal trading teknikal deterministik untuk **Emas (`XAU/US
 ## Fitur Utama
 
 1. **Signal AI (Analisa Deterministik + Konfirmasi Intermarket)**
-   - **Analisa Sendiri** (`Scalping M15`, `Intraday H1`, `Swing D1`) dengan grafik candlestick interaktif (*TradingView Lightweight Charts*) menampilkan overlay `Entry`, `Stop Loss`, `TP 1`, `TP 2`, `EMA 20/50`, dan `Support/Resistance`.
+   - **Analisa Sendiri (8 Timeframe Lengkap: `M1`, `M5`, `M15`, `M30`, `H1`, `H4`, `D1`, `W1`)** dengan grafik candlestick interaktif (*TradingView Lightweight Charts*) menampilkan overlay `Entry`, `Stop Loss`, `TP 1`, `TP 2`, `EMA 20/50`, dan `Support/Resistance`.
    - **Konfirmasi Intermarket Otomatis**: `DXY`, `US10Y`, dan `XAG/USD` untuk `XAU/USD`; `DXY` untuk Forex Major; `ETH/USD` & `DXY` untuk `BTC/USD`.
    - **Guard Kualitas Empiris**: Filter konflik makro kuat, guard anti-counter-trend HTF, guard anti-overextension `EMA 20`, dan peringatan sesi tipis (`01.00–06.59 WIB`).
    - **Signal Harian** untuk 5 instrumen utama + **Riwayat Analisa**.

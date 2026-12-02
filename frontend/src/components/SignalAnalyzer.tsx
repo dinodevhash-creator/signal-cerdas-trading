@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { AlertCircle, Loader2, RefreshCw, Sparkles } from 'lucide-react';
-import { api } from '../services/api';
+import { AlertCircle, Info, Loader2, RefreshCw, Sparkles } from 'lucide-react';
+import { IS_STATIC_MODE, api } from '../services/api';
 import type {
   CalculatorPrefill,
   InstrumentInfo,
@@ -16,10 +16,15 @@ interface SignalAnalyzerProps {
   onSendToCalculator: (prefill: CalculatorPrefill) => void;
 }
 
-const STYLE_OPTIONS: { id: TradingStyle; label: string; tf: string }[] = [
-  { id: 'scalping', label: 'Scalping', tf: 'M15' },
-  { id: 'intraday', label: 'Intraday', tf: 'H1' },
-  { id: 'swing', label: 'Swing', tf: 'D1' },
+const TIMEFRAME_OPTIONS: { id: TradingStyle; tf: string; hint: string }[] = [
+  { id: 'm1', tf: 'M1', hint: 'Ultra Scalp · HTF M15' },
+  { id: 'm5', tf: 'M5', hint: 'Scalp Cepat · HTF H1' },
+  { id: 'm15', tf: 'M15', hint: 'Scalping · HTF H1' },
+  { id: 'm30', tf: 'M30', hint: 'Intraday Cepat · HTF H4' },
+  { id: 'h1', tf: 'H1', hint: 'Intraday · HTF D1' },
+  { id: 'h4', tf: 'H4', hint: 'Swing Pendek · HTF D1' },
+  { id: 'd1', tf: 'D1', hint: 'Swing · HTF W1' },
+  { id: 'w1', tf: 'W1', hint: 'Mingguan / Makro' },
 ];
 
 export function SignalAnalyzer({
@@ -32,7 +37,7 @@ export function SignalAnalyzer({
     activeSignal?.instrument ?? 'XAU/USD',
   );
   const [selectedStyle, setSelectedStyle] = useState<TradingStyle>(
-    activeSignal?.style ?? 'intraday',
+    activeSignal?.style ?? 'h1',
   );
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -44,11 +49,15 @@ export function SignalAnalyzer({
     }
   }, [activeSignal]);
 
-  const runAnalysis = async (forceRefresh = false) => {
+  const runAnalysis = async (
+    forceRefresh = false,
+    instOverride = selectedInstrument,
+    styleOverride = selectedStyle,
+  ) => {
     setLoading(true);
     setError(null);
     try {
-      const result = await api.analyzeSignal(selectedInstrument, selectedStyle, forceRefresh);
+      const result = await api.analyzeSignal(instOverride, styleOverride, forceRefresh);
       onSignalLoaded(result);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal menjalankan analisa sinyal.');
@@ -57,10 +66,9 @@ export function SignalAnalyzer({
     }
   };
 
-  // Run initial analysis automatically once when user lands with no signal yet
   useEffect(() => {
     if (!activeSignal) {
-      void runAnalysis(false);
+      void runAnalysis(false, selectedInstrument, selectedStyle);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -71,6 +79,8 @@ export function SignalAnalyzer({
     return acc;
   }, {});
 
+  const currentTfMeta = TIMEFRAME_OPTIONS.find((o) => o.id === selectedStyle);
+
   return (
     <div>
       <div className="panel panel-pad" style={{ marginBottom: 18 }}>
@@ -79,7 +89,7 @@ export function SignalAnalyzer({
             <label htmlFor="select-instrument" className="field-label">
               <span>Instrumen Pasar</span>
               <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}>
-                Forex · Emas · Crypto
+                Forex · Emas · Perak · Crypto
               </span>
             </label>
             <select
@@ -102,22 +112,22 @@ export function SignalAnalyzer({
 
           <div className="field-group">
             <span className="field-label">
-              <span>Gaya Trading & Timeframe</span>
-              <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}>
-                Multi-timeframe
+              <span>Timeframe (M1 – W1)</span>
+              <span style={{ color: 'var(--gold-primary)', fontWeight: 500 }}>
+                {currentTfMeta?.hint ?? ''}
               </span>
             </span>
-            <div className="segmented" role="group" aria-label="Pilih Gaya Trading">
-              {STYLE_OPTIONS.map((opt) => (
+            <div className="tf-bar" role="group" aria-label="Pilih Timeframe">
+              {TIMEFRAME_OPTIONS.map((opt) => (
                 <button
                   key={opt.id}
-                  id={`btn-style-${opt.id}`}
+                  id={`btn-tf-${opt.id}`}
                   type="button"
-                  className={`seg-btn ${selectedStyle === opt.id ? 'active' : ''}`}
+                  title={opt.hint}
+                  className={`tf-btn ${selectedStyle === opt.id ? 'active' : ''}`}
                   onClick={() => setSelectedStyle(opt.id)}
                 >
-                  <span>{opt.label}</span>
-                  <span className="seg-tf">{opt.tf}</span>
+                  {opt.tf}
                 </button>
               ))}
             </div>
@@ -157,6 +167,27 @@ export function SignalAnalyzer({
           </div>
         </div>
 
+        {IS_STATIC_MODE && (selectedStyle === 'm1' || selectedStyle === 'm5') && (
+          <div
+            style={{
+              marginBottom: 10,
+              padding: '8px 12px',
+              borderRadius: 'var(--radius-sm)',
+              background: 'var(--info-bg)',
+              color: 'var(--info-text)',
+              fontSize: 12,
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+            }}
+          >
+            <Info size={14} style={{ flexShrink: 0 }} />
+            <span>
+              Pada mode GitHub Pages (statis), snapshot M1/M5 diperbarui otomatis setiap 30 menit oleh GitHub Actions. Untuk candle M1/M5 real-time per detik, jalankan versi Full-Stack Docker/Lokal.
+            </span>
+          </div>
+        )}
+
         <div
           style={{
             display: 'flex',
@@ -173,9 +204,9 @@ export function SignalAnalyzer({
           <span>→</span>
           <span>2. Hitung EMA, RSI, MACD, ATR & Struktur S/R</span>
           <span>→</span>
-          <span>3. Validasi Entry, SL, TP & R:R</span>
+          <span>3. Cek Konfirmasi Intermarket (DXY/US10Y/Silver/ETH)</span>
           <span>→</span>
-          <span>4. Susun penjelasan terverifikasi</span>
+          <span>4. Validasi Entry, SL, TP & Penjelasan</span>
         </div>
       </div>
 

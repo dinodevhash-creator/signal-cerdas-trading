@@ -189,11 +189,56 @@ class TradingStyleConfig:
     description: str
     backtest_range: str = "3mo"
     backtest_htf_range: str = "1y"
+    intermarket_interval: str = "1h"
+    intermarket_range: str = "1mo"
+    backtest_intermarket_range: str = "3mo"
+    is_intraday_session_sensitive: bool = True
+    is_ultra_short: bool = False
 
 
-TRADING_STYLES: Dict[str, TradingStyleConfig] = {
-    "scalping": TradingStyleConfig(
-        id="scalping",
+CANONICAL_STYLE_IDS: List[str] = ["m1", "m5", "m15", "m30", "h1", "h4", "d1", "w1"]
+
+_CANONICAL_STYLES: Dict[str, TradingStyleConfig] = {
+    "m1": TradingStyleConfig(
+        id="m1",
+        label="Ultra Scalp",
+        timeframe_label="M1",
+        yahoo_interval="1m",
+        yahoo_range="1d",
+        htf_label="M15",
+        htf_interval="15m",
+        htf_range="5d",
+        cache_ttl_seconds=30,
+        description="Scalping mikro 1 menit dengan konfirmasi tren M15.",
+        backtest_range="5d",
+        backtest_htf_range="1mo",
+        intermarket_interval="15m",
+        intermarket_range="5d",
+        backtest_intermarket_range="1mo",
+        is_intraday_session_sensitive=True,
+        is_ultra_short=True,
+    ),
+    "m5": TradingStyleConfig(
+        id="m5",
+        label="Scalp Cepat",
+        timeframe_label="M5",
+        yahoo_interval="5m",
+        yahoo_range="5d",
+        htf_label="H1",
+        htf_interval="1h",
+        htf_range="1mo",
+        cache_ttl_seconds=45,
+        description="Scalping cepat 5 menit dengan filter arah H1.",
+        backtest_range="1mo",
+        backtest_htf_range="3mo",
+        intermarket_interval="15m",
+        intermarket_range="5d",
+        backtest_intermarket_range="1mo",
+        is_intraday_session_sensitive=True,
+        is_ultra_short=True,
+    ),
+    "m15": TradingStyleConfig(
+        id="m15",
         label="Scalping",
         timeframe_label="M15",
         yahoo_interval="15m",
@@ -205,9 +250,33 @@ TRADING_STYLES: Dict[str, TradingStyleConfig] = {
         description="Pergerakan cepat M15 dengan filter tren H1.",
         backtest_range="1mo",
         backtest_htf_range="3mo",
+        intermarket_interval="15m",
+        intermarket_range="5d",
+        backtest_intermarket_range="1mo",
+        is_intraday_session_sensitive=True,
+        is_ultra_short=False,
     ),
-    "intraday": TradingStyleConfig(
-        id="intraday",
+    "m30": TradingStyleConfig(
+        id="m30",
+        label="Intraday Cepat",
+        timeframe_label="M30",
+        yahoo_interval="30m",
+        yahoo_range="1mo",
+        htf_label="H4",
+        htf_interval="4h",
+        htf_range="3mo",
+        cache_ttl_seconds=90,
+        description="Setup intraday 30 menit dengan konfirmasi struktur H4.",
+        backtest_range="60d",
+        backtest_htf_range="6mo",
+        intermarket_interval="30m",
+        intermarket_range="1mo",
+        backtest_intermarket_range="60d",
+        is_intraday_session_sensitive=True,
+        is_ultra_short=False,
+    ),
+    "h1": TradingStyleConfig(
+        id="h1",
         label="Intraday",
         timeframe_label="H1",
         yahoo_interval="1h",
@@ -219,9 +288,33 @@ TRADING_STYLES: Dict[str, TradingStyleConfig] = {
         description="Setup harian H1 dengan konfirmasi arah D1.",
         backtest_range="3mo",
         backtest_htf_range="1y",
+        intermarket_interval="1h",
+        intermarket_range="1mo",
+        backtest_intermarket_range="3mo",
+        is_intraday_session_sensitive=True,
+        is_ultra_short=False,
     ),
-    "swing": TradingStyleConfig(
-        id="swing",
+    "h4": TradingStyleConfig(
+        id="h4",
+        label="Swing Pendek",
+        timeframe_label="H4",
+        yahoo_interval="4h",
+        yahoo_range="3mo",
+        htf_label="D1",
+        htf_interval="1d",
+        htf_range="1y",
+        cache_ttl_seconds=180,
+        description="Struktur 4-jam (H4) dengan konfirmasi tren harian D1.",
+        backtest_range="1y",
+        backtest_htf_range="2y",
+        intermarket_interval="4h",
+        intermarket_range="3mo",
+        backtest_intermarket_range="1y",
+        is_intraday_session_sensitive=False,
+        is_ultra_short=False,
+    ),
+    "d1": TradingStyleConfig(
+        id="d1",
         label="Swing",
         timeframe_label="D1",
         yahoo_interval="1d",
@@ -233,8 +326,54 @@ TRADING_STYLES: Dict[str, TradingStyleConfig] = {
         description="Posisi multi-hari D1 dengan struktur mingguan W1.",
         backtest_range="2y",
         backtest_htf_range="5y",
+        intermarket_interval="1d",
+        intermarket_range="1y",
+        backtest_intermarket_range="2y",
+        is_intraday_session_sensitive=False,
+        is_ultra_short=False,
+    ),
+    "w1": TradingStyleConfig(
+        id="w1",
+        label="Makro / Mingguan",
+        timeframe_label="W1",
+        yahoo_interval="1wk",
+        yahoo_range="5y",
+        htf_label="W1",
+        htf_interval="1wk",
+        htf_range="5y",
+        cache_ttl_seconds=600,
+        description="Analisa tren besar mingguan (W1) untuk posisi jangka menengah.",
+        backtest_range="10y",
+        backtest_htf_range="10y",
+        intermarket_interval="1wk",
+        intermarket_range="5y",
+        backtest_intermarket_range="10y",
+        is_intraday_session_sensitive=False,
+        is_ultra_short=False,
     ),
 }
+
+STYLE_ALIASES: Dict[str, str] = {
+    "scalping": "m15",
+    "intraday": "h1",
+    "swing": "d1",
+    "w": "w1",
+}
+
+TRADING_STYLES: Dict[str, TradingStyleConfig] = {
+    **_CANONICAL_STYLES,
+    "scalping": _CANONICAL_STYLES["m15"],
+    "intraday": _CANONICAL_STYLES["h1"],
+    "swing": _CANONICAL_STYLES["d1"],
+    "w": _CANONICAL_STYLES["w1"],
+}
+
+
+def resolve_style(style_id: str) -> TradingStyleConfig | None:
+    key = style_id.strip().lower()
+    canonical = STYLE_ALIASES.get(key, key)
+    return _CANONICAL_STYLES.get(canonical)
+
 
 import os
 from pathlib import Path

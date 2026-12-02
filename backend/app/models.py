@@ -99,9 +99,25 @@ class SignalAnalysis(BaseModel):
     is_daily: bool = False
 
 
+TimeframeStyle = Literal[
+    "m1",
+    "m5",
+    "m15",
+    "m30",
+    "h1",
+    "h4",
+    "d1",
+    "w1",
+    "scalping",
+    "intraday",
+    "swing",
+    "w",
+]
+
+
 class AnalyzeRequest(BaseModel):
     instrument: str = Field(..., examples=["XAU/USD"])
-    style: Literal["scalping", "intraday", "swing"] = "intraday"
+    style: TimeframeStyle = "h1"
     force_refresh: bool = False
 
 
@@ -196,7 +212,7 @@ class InstrumentResponse(BaseModel):
 
 class BacktestRequest(BaseModel):
     instrument: str = Field(default="XAU/USD")
-    style: Literal["scalping", "intraday", "swing"] = "intraday"
+    style: TimeframeStyle = "h1"
     exit_mode: Literal["PARTIAL_BE", "TP1_CONSERVATIVE", "TP2_FULL"] = "PARTIAL_BE"
     initial_balance: float = Field(default=1000.0, gt=0)
     risk_percent: float = Field(default=1.0, gt=0, le=10.0)

@@ -1,5 +1,5 @@
 export type SignalDirection = 'BUY' | 'SELL' | 'WAIT';
-export type TradingStyle = 'scalping' | 'intraday' | 'swing';
+export type TradingStyle = 'm1' | 'm5' | 'm15' | 'm30' | 'h1' | 'h4' | 'd1' | 'w1';
 
 export interface Candle {
   time: number;

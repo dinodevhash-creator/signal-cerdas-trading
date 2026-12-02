@@ -36,11 +36,15 @@ def _compute_sl_tp(
     resistance_levels: List[float],
     spec: InstrumentSpec,
     htf_aligned: bool,
+    is_ultra_short: bool = False,
 ) -> Tuple[Optional[float], Optional[float], Optional[float], str]:
     """Compute structure-anchored Stop Loss and Take Profit levels with strict validation."""
-    min_sl_dist = max(atr * 0.8, spec.pip_size * 8)
-    max_sl_dist = max(atr * 3.0, spec.pip_size * 15)
-    default_sl_dist = max(atr * 1.45, spec.pip_size * 12)
+    min_pip_mult = 4 if is_ultra_short else 8
+    max_pip_mult = 10 if is_ultra_short else 15
+    def_pip_mult = 6 if is_ultra_short else 12
+    min_sl_dist = max(atr * 0.8, spec.pip_size * min_pip_mult)
+    max_sl_dist = max(atr * 3.0, spec.pip_size * max_pip_mult)
+    default_sl_dist = max(atr * 1.45, spec.pip_size * def_pip_mult)
 
     nearest_support = support_levels[0] if support_levels else None
     nearest_resistance = resistance_levels[0] if resistance_levels else None
@@ -432,14 +436,14 @@ def generate_signal(
             if direction in ("BUY", "SELL"):
                 confidence = min(96, max(45, confidence + im_adj))
 
-    # Low-liquidity WIB session check for non-crypto M15/H1 (01.00–06.59 WIB)
+    # Low-liquidity WIB session check for non-crypto intraday/scalping timeframes (01.00–06.59 WIB)
     session_warning = ""
     last_bar_hour_wib = (
         datetime.fromtimestamp(candles[-1].time, tz=timezone.utc).astimezone(WIB_TZ).hour
     )
     is_low_liq_wib = (
         spec.category != "Crypto"
-        and style.id in ("scalping", "intraday")
+        and style.is_intraday_session_sensitive
         and 1 <= last_bar_hour_wib < 7
     )
     if is_low_liq_wib:
@@ -458,8 +462,8 @@ def generate_signal(
                 f"{im_summary} Sinyal ditahan (WAIT) untuk menghindari false breakout melawan arus makro."
             )
 
-        # 2. Strict HTF counter-trend guard on intraday/scalping
-        elif style.id in ("scalping", "intraday") and (
+        # 2. Strict HTF counter-trend guard on intraday/scalping timeframes
+        elif style.is_intraday_session_sensitive and (
             (direction == "BUY" and htf_trend == "BEARISH" and rsi14 > 28)
             or (direction == "SELL" and htf_trend == "BULLISH" and rsi14 < 72)
         ):
@@ -511,6 +515,7 @@ def generate_signal(
             resistance_levels=structure.resistance_levels,
             spec=spec,
             htf_aligned=htf_aligned,
+            is_ultra_short=style.is_ultra_short,
         )
         if err_msg or sl_val is None or tp1_val is None or tp2_val is None:
             direction = "WAIT"

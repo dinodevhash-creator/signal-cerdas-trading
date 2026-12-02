@@ -6,7 +6,7 @@ from typing import List, Optional
 
 from fastapi import APIRouter, HTTPException, Query
 
-from app.config import DAILY_SIGNAL_INSTRUMENTS, INSTRUMENTS, TRADING_STYLES
+from app.config import DAILY_SIGNAL_INSTRUMENTS, INSTRUMENTS, TRADING_STYLES, resolve_style
 from app.db.storage import storage
 from app.engine.backtester import run_walk_forward_backtest
 from app.engine.intermarket import get_correlated_symbols
@@ -45,9 +45,9 @@ async def _run_single_analysis(
     if not spec:
         raise HTTPException(status_code=400, detail=f"Instrumen tidak didukung: {instrument_id}")
 
-    style = TRADING_STYLES.get(style_id)
+    style = resolve_style(style_id)
     if not style:
-        raise HTTPException(status_code=400, detail=f"Gaya trading tidak didukung: {style_id}")
+        raise HTTPException(status_code=400, detail=f"Timeframe / gaya tidak didukung: {style_id}")
 
     try:
         candles, source_label = await fetch_candles(
@@ -57,21 +57,24 @@ async def _run_single_analysis(
             ttl_seconds=style.cache_ttl_seconds,
             force_refresh=force_refresh,
         )
-        htf_candles, _ = await fetch_candles(
-            instrument_id=spec.id,
-            interval=style.htf_interval,
-            range_str=style.htf_range,
-            ttl_seconds=max(style.cache_ttl_seconds * 2, 180),
-            force_refresh=force_refresh,
-        )
+        if style.htf_interval == style.yahoo_interval and style.htf_range == style.yahoo_range:
+            htf_candles = candles
+        else:
+            htf_candles, _ = await fetch_candles(
+                instrument_id=spec.id,
+                interval=style.htf_interval,
+                range_str=style.htf_range,
+                ttl_seconds=max(style.cache_ttl_seconds * 2, 180),
+                force_refresh=force_refresh,
+            )
     except MarketDataError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
     corr_symbols = get_correlated_symbols(spec.id)
     intermarket_candles = await fetch_intermarket_candles(
         symbols=corr_symbols,
-        interval=style.yahoo_interval,
-        range_str=style.yahoo_range,
+        interval=style.intermarket_interval,
+        range_str=style.intermarket_range,
         ttl_seconds=max(style.cache_ttl_seconds * 2, 180),
         force_refresh=force_refresh,
     )
@@ -253,9 +256,9 @@ async def _run_instrument_backtest(req: BacktestRequest) -> BacktestResult:
     if not spec:
         raise HTTPException(status_code=400, detail=f"Instrumen tidak didukung: {req.instrument}")
 
-    style = TRADING_STYLES.get(req.style)
+    style = resolve_style(req.style)
     if not style:
-        raise HTTPException(status_code=400, detail=f"Gaya trading tidak didukung: {req.style}")
+        raise HTTPException(status_code=400, detail=f"Timeframe tidak didukung: {req.style}")
 
     try:
         candles, source_label = await fetch_candles(
@@ -265,13 +268,16 @@ async def _run_instrument_backtest(req: BacktestRequest) -> BacktestResult:
             ttl_seconds=600,
             force_refresh=False,
         )
-        htf_candles, _ = await fetch_candles(
-            instrument_id=spec.id,
-            interval=style.htf_interval,
-            range_str=style.backtest_htf_range,
-            ttl_seconds=600,
-            force_refresh=False,
-        )
+        if style.htf_interval == style.yahoo_interval and style.backtest_htf_range == style.backtest_range:
+            htf_candles = candles
+        else:
+            htf_candles, _ = await fetch_candles(
+                instrument_id=spec.id,
+                interval=style.htf_interval,
+                range_str=style.backtest_htf_range,
+                ttl_seconds=600,
+                force_refresh=False,
+            )
     except MarketDataError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
@@ -280,8 +286,8 @@ async def _run_instrument_backtest(req: BacktestRequest) -> BacktestResult:
         corr_symbols = get_correlated_symbols(spec.id)
         intermarket_series = await fetch_intermarket_candles(
             symbols=corr_symbols,
-            interval=style.yahoo_interval,
-            range_str=style.backtest_range,
+            interval=style.intermarket_interval,
+            range_str=style.backtest_intermarket_range,
             ttl_seconds=600,
             force_refresh=False,
         )
@@ -314,7 +320,7 @@ async def backtest_signal(req: BacktestRequest) -> BacktestResult:
 
 @router.get("/backtest/benchmark", response_model=List[BenchmarkSummaryItem])
 async def benchmark_major_instruments(
-    style: str = Query(default="intraday"),
+    style: str = Query(default="h1"),
     exit_mode: str = Query(default="PARTIAL_BE"),
     initial_balance: float = Query(default=1000.0, gt=0),
     risk_percent: float = Query(default=1.0, gt=0, le=10.0),
@@ -323,8 +329,9 @@ async def benchmark_major_instruments(
     avoid_low_liquidity_session: bool = Query(default=False),
 ) -> List[BenchmarkSummaryItem]:
     """Run walk-forward backtest summary across the 5 primary instruments."""
-    if style not in TRADING_STYLES:
-        raise HTTPException(status_code=400, detail=f"Gaya trading tidak didukung: {style}")
+    resolved = resolve_style(style)
+    if not resolved:
+        raise HTTPException(status_code=400, detail=f"Timeframe tidak didukung: {style}")
     if exit_mode not in ("PARTIAL_BE", "TP1_CONSERVATIVE", "TP2_FULL"):
         raise HTTPException(status_code=400, detail=f"Mode exit tidak didukung: {exit_mode}")
 
@@ -333,7 +340,7 @@ async def benchmark_major_instruments(
         try:
             req = BacktestRequest(
                 instrument=inst,
-                style=style,  # type: ignore[arg-type]
+                style=resolved.id,  # type: ignore[arg-type]
                 exit_mode=exit_mode,  # type: ignore[arg-type]
                 initial_balance=initial_balance,
                 risk_percent=risk_percent,
@@ -376,13 +383,15 @@ async def gold_deep_backtest(
     use_intermarket_filter: bool = Query(default=True),
     avoid_low_liquidity_session: bool = Query(default=False),
 ) -> GoldDeepBacktestResult:
-    """Run deep Gold (XAU/USD) audit: 3 timeframes x 3 exit modes, WIB sessions, BUY vs SELL, and spread stress test."""
+    """Run deep Gold (XAU/USD) audit across M5, M15, M30, H1, H4, D1, W1 + spread stress test + WIB sessions."""
     spec = INSTRUMENTS["XAU/USD"]
     corr_symbols = get_correlated_symbols(spec.id)
+    audit_styles = ("m5", "m15", "m30", "h1", "h4", "d1", "w1")
+    full_exit_styles = {"m15", "h1", "h4", "d1"}
     styles_data = {}
 
     try:
-        for style_id in ("scalping", "intraday", "swing"):
+        for style_id in audit_styles:
             style_cfg = TRADING_STYLES[style_id]
             candles, src = await fetch_candles(
                 instrument_id=spec.id,
@@ -391,19 +400,22 @@ async def gold_deep_backtest(
                 ttl_seconds=600,
                 force_refresh=False,
             )
-            htf_candles, _ = await fetch_candles(
-                instrument_id=spec.id,
-                interval=style_cfg.htf_interval,
-                range_str=style_cfg.backtest_htf_range,
-                ttl_seconds=600,
-                force_refresh=False,
-            )
+            if style_cfg.htf_interval == style_cfg.yahoo_interval and style_cfg.backtest_htf_range == style_cfg.backtest_range:
+                htf_candles = candles
+            else:
+                htf_candles, _ = await fetch_candles(
+                    instrument_id=spec.id,
+                    interval=style_cfg.htf_interval,
+                    range_str=style_cfg.backtest_htf_range,
+                    ttl_seconds=600,
+                    force_refresh=False,
+                )
             im_series = None
             if use_intermarket_filter:
                 im_series = await fetch_intermarket_candles(
                     symbols=corr_symbols,
-                    interval=style_cfg.yahoo_interval,
-                    range_str=style_cfg.backtest_range,
+                    interval=style_cfg.intermarket_interval,
+                    range_str=style_cfg.backtest_intermarket_range,
                     ttl_seconds=600,
                     force_refresh=False,
                 )
@@ -414,9 +426,10 @@ async def gold_deep_backtest(
     matrix: List[GoldMatrixRow] = []
     baseline_results = {}
 
-    for style_id in ("scalping", "intraday", "swing"):
+    for style_id in audit_styles:
         style_cfg, candles, htf_candles, src, im_series = styles_data[style_id]
-        for exit_mode in ("PARTIAL_BE", "TP1_CONSERVATIVE", "TP2_FULL"):
+        exits = ("PARTIAL_BE", "TP1_CONSERVATIVE", "TP2_FULL") if style_id in full_exit_styles else ("PARTIAL_BE",)
+        for exit_mode in exits:
             res = run_walk_forward_backtest(
                 spec=spec,
                 style=style_cfg,
@@ -453,7 +466,7 @@ async def gold_deep_backtest(
             )
 
     # Spread stress test on Intraday H1 PARTIAL_BE
-    i_cfg, i_candles, i_htf, i_src, i_im = styles_data["intraday"]
+    i_cfg, i_candles, i_htf, i_src, i_im = styles_data["h1"]
     spread_profiles = [
         ("ECN / Raw Spread (Tipis)", 1.5),
         ("Standar Normal (Baseline)", 2.5),
@@ -500,13 +513,13 @@ async def gold_deep_backtest(
         generated_at_wib=gen_wib,
         matrix=matrix,
         spread_sensitivity_intraday=spread_items,
-        intraday_sessions=baseline_results["intraday"].session_buckets,
-        scalping_sessions=baseline_results["scalping"].session_buckets,
-        intraday_directions=baseline_results["intraday"].direction_buckets,
-        swing_directions=baseline_results["swing"].direction_buckets,
-        scalping_directions=baseline_results["scalping"].direction_buckets,
-        intraday_confidence=baseline_results["intraday"].confidence_buckets,
-        swing_confidence=baseline_results["swing"].confidence_buckets,
+        intraday_sessions=baseline_results["h1"].session_buckets,
+        scalping_sessions=baseline_results["m15"].session_buckets,
+        intraday_directions=baseline_results["h1"].direction_buckets,
+        swing_directions=baseline_results["d1"].direction_buckets,
+        scalping_directions=baseline_results["m15"].direction_buckets,
+        intraday_confidence=baseline_results["h1"].confidence_buckets,
+        swing_confidence=baseline_results["d1"].confidence_buckets,
     )
 
 

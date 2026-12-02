@@ -30,11 +30,41 @@ YAHOO_HEADERS = {
 }
 
 KRAKEN_INTERVAL_MAP = {
+    "1m": 1,
+    "5m": 5,
     "15m": 15,
+    "30m": 30,
     "1h": 60,
+    "4h": 240,
     "1d": 1440,
     "1wk": 10080,
 }
+
+
+def resample_candles(candles: List[Candle], bucket_seconds: int) -> List[Candle]:
+    """Deterministically aggregate lower-timeframe candles into aligned UTC timeframe buckets (e.g., 1h -> 4h)."""
+    if not candles or bucket_seconds <= 0:
+        return candles
+
+    buckets: Dict[int, List[Candle]] = {}
+    for bar in sorted(candles, key=lambda b: b.time):
+        bucket_start = (bar.time // bucket_seconds) * bucket_seconds
+        buckets.setdefault(bucket_start, []).append(bar)
+
+    aggregated: List[Candle] = []
+    for bucket_start in sorted(buckets.keys()):
+        group = buckets[bucket_start]
+        aggregated.append(
+            Candle(
+                time=bucket_start,
+                open=group[0].open,
+                high=max(b.high for b in group),
+                low=min(b.low for b in group),
+                close=group[-1].close,
+                volume=sum(b.volume for b in group),
+            )
+        )
+    return aggregated
 
 
 class MarketDataError(RuntimeError):
@@ -231,11 +261,24 @@ async def fetch_symbol_candles(
         except Exception:
             pass
 
-    candles, source_label = await _fetch_yahoo_with_retry(
-        symbol=yahoo_symbol,
-        interval=interval,
-        range_str=range_str,
-    )
+    if interval == "4h":
+        raw_1h, raw_source = await _fetch_yahoo_with_retry(
+            symbol=yahoo_symbol,
+            interval="1h",
+            range_str=range_str,
+        )
+        candles = resample_candles(raw_1h, bucket_seconds=14400)
+        if len(candles) < 30:
+            raise MarketDataError(
+                f"Jumlah candle H4 terlalu sedikit ({len(candles)} bar) setelah agregasi."
+            )
+        source_label = f"{raw_source} · H4"
+    else:
+        candles, source_label = await _fetch_yahoo_with_retry(
+            symbol=yahoo_symbol,
+            interval=interval,
+            range_str=range_str,
+        )
     _CANDLE_CACHE[cache_key] = (now + ttl_seconds, candles, source_label)
     if symbol_key in INSTRUMENTS:
         _PRICE_CACHE[symbol_key] = (now + 30.0, candles[-1].close)

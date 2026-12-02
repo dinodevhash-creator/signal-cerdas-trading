@@ -112,7 +112,7 @@ function EquityCurveChart({ result }: { result: BacktestResult }) {
 
 export function SignalBacktest({ instruments }: SignalBacktestProps) {
   const [instrument, setInstrument] = useState('XAU/USD');
-  const [style, setStyle] = useState<TradingStyle>('intraday');
+  const [style, setStyle] = useState<TradingStyle>('h1');
   const [exitMode, setExitMode] = useState<BacktestExitMode>('PARTIAL_BE');
   const [initialBalance, setInitialBalance] = useState('1000');
   const [riskPercent, setRiskPercent] = useState('1');
@@ -195,7 +195,7 @@ export function SignalBacktest({ instruments }: SignalBacktestProps) {
   };
 
   useEffect(() => {
-    void runSingleBacktest('XAU/USD', 'intraday', 'PARTIAL_BE');
+    void runSingleBacktest('XAU/USD', 'h1', 'PARTIAL_BE');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -240,7 +240,7 @@ export function SignalBacktest({ instruments }: SignalBacktestProps) {
 
           <div className="field-group">
             <label htmlFor="bt-style" className="field-label">
-              Gaya & Timeframe
+              Timeframe (M1 – W1)
             </label>
             <select
               id="bt-style"
@@ -248,9 +248,14 @@ export function SignalBacktest({ instruments }: SignalBacktestProps) {
               value={style}
               onChange={(e) => setStyle(e.target.value as TradingStyle)}
             >
-              <option value="scalping">Scalping (M15 · 1 Bulan)</option>
-              <option value="intraday">Intraday (H1 · 3 Bulan)</option>
-              <option value="swing">Swing (D1 · 2 Tahun)</option>
+              <option value="m1">M1 — Ultra Scalp (5 Hari)</option>
+              <option value="m5">M5 — Scalp Cepat (1 Bulan)</option>
+              <option value="m15">M15 — Scalping (1 Bulan)</option>
+              <option value="m30">M30 — Intraday Cepat (60 Hari)</option>
+              <option value="h1">H1 — Intraday (3 Bulan)</option>
+              <option value="h4">H4 — Swing Pendek (1 Tahun)</option>
+              <option value="d1">D1 — Swing (2 Tahun)</option>
+              <option value="w1">W1 — Mingguan / Makro (10 Tahun)</option>
             </select>
           </div>
 
@@ -450,7 +455,7 @@ export function SignalBacktest({ instruments }: SignalBacktestProps) {
           <div className="panel-header">
             <div>
               <h3 className="panel-title" style={{ color: 'var(--gold-primary)' }}>
-                Audit Mendalam Gold (XAU/USD) — Matriks 3 Timeframe × 3 Mode Exit
+                Audit Mendalam Gold (XAU/USD) — Matriks M5 hingga W1
               </h3>
               <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>
                 Modal {formatUsd(goldDeep.initial_balance)} · Risiko {goldDeep.risk_percent}%/trade · Spread standar 2,5 pip · Klik baris mana pun untuk membuka Kurva Ekuitas & Log Trade-nya.
@@ -821,7 +826,8 @@ export function SignalBacktest({ instruments }: SignalBacktestProps) {
               </div>
 
               {/* WIB Session Breakdown */}
-              {result.session_buckets.length > 0 && result.style !== 'swing' && (
+              {result.session_buckets.length > 0 &&
+                ['m1', 'm5', 'm15', 'm30', 'h1'].includes(result.style) && (
                 <div className="panel panel-pad">
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
                     <Clock size={15} style={{ color: 'var(--gold-primary)' }} />

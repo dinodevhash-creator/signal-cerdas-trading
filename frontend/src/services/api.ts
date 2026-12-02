@@ -243,15 +243,17 @@ export const api = {
     if (IS_STATIC_MODE) {
       const snap = await loadStaticSnapshot();
       const exactKey = `${payload.instrument}|${payload.style}|${payload.exit_mode}`;
-      const fallbackKey = `${payload.instrument}|intraday|PARTIAL_BE`;
-      const goldFallback = `XAU/USD|${payload.style}|${payload.exit_mode}`;
+      const sameTfPartial = `${payload.instrument}|${payload.style}|PARTIAL_BE`;
+      const fallbackKey = `${payload.instrument}|h1|PARTIAL_BE`;
+      const goldFallback = `XAU/USD|${payload.style}|PARTIAL_BE`;
       const found =
         snap.backtests?.[exactKey] ??
+        snap.backtests?.[sameTfPartial] ??
         snap.backtests?.[fallbackKey] ??
         snap.backtests?.[goldFallback];
       if (!found) {
         throw new Error(
-          `Pada mode GitHub Pages (statis), backtest pra-hitung tersedia lengkap untuk XAU/USD (9 skenario) dan 5 instrumen utama Intraday H1. Jalankan backend FastAPI untuk kombinasi kustom lainnya.`,
+          `Pada mode GitHub Pages (statis), backtest pra-hitung tersedia lengkap untuk XAU/USD (M1–W1) dan 5 instrumen utama H1. Jalankan backend FastAPI untuk kombinasi kustom lainnya.`,
         );
       }
       return found;
