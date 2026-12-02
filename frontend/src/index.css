@@ -768,10 +768,200 @@ select {
   background: var(--wait-text);
 }
 
-/* Chart Container */
+/* Chart Container & Dual-Chart TradingView Controls */
+.chart-panel-header {
+  align-items: center;
+}
+
+.chart-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.chart-mode-switch {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px;
+  border-radius: var(--radius-md);
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  gap: 2px;
+}
+
+.chart-mode-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: none;
+  border-radius: calc(var(--radius-md) - 2px);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+  white-space: nowrap;
+}
+
+.chart-mode-btn:hover {
+  color: var(--text-primary);
+}
+
+.chart-mode-btn.active {
+  background: rgba(229, 184, 75, 0.14);
+  color: var(--gold-primary);
+}
+
+.chart-tv-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.chart-tool-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 9px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface-elevated);
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease;
+  white-space: nowrap;
+}
+
+.chart-tool-btn:hover {
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+}
+
+.tv-level-strip {
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border-subtle);
+  background: rgba(15, 20, 30, 0.65);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tv-level-chips {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.tv-level-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface-elevated);
+  color: var(--text-primary);
+  font-size: 11.5px;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.tv-level-chip:hover {
+  border-color: var(--border-strong);
+  background: var(--bg-input);
+}
+
+.tv-level-chip.tone-entry {
+  border-color: rgba(96, 165, 250, 0.35);
+}
+
+.tv-level-chip.tone-sl {
+  border-color: rgba(242, 92, 92, 0.35);
+}
+
+.tv-level-chip.tone-tp {
+  border-color: rgba(34, 201, 133, 0.35);
+}
+
+.tv-level-label {
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.tv-level-price {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.tv-level-chip.tone-entry .tv-level-price {
+  color: var(--info-text);
+}
+
+.tv-level-chip.tone-sl .tv-level-price {
+  color: var(--bear-text);
+}
+
+.tv-level-chip.tone-tp .tv-level-price {
+  color: var(--bull-text);
+}
+
+.tv-copy-icon {
+  color: var(--text-muted);
+}
+
+.tv-copy-ok {
+  color: var(--bull-text);
+}
+
+.tv-level-hint {
+  font-size: 11px;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+
+.inline-link-btn {
+  border: none;
+  background: transparent;
+  padding: 0;
+  color: var(--gold-primary);
+  font-size: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.tv-chart-shell {
+  width: 100%;
+  height: 500px;
+  background: #121721;
+  border-bottom-left-radius: var(--radius-lg);
+  border-bottom-right-radius: var(--radius-lg);
+  overflow: hidden;
+  transition: height 0.2s ease;
+}
+
+.tv-chart-shell.expanded {
+  height: 680px;
+}
+
+.overlay-legend-bar {
+  padding: 10px 20px;
+  border-bottom: 1px solid var(--border-subtle);
+  background: rgba(15, 20, 30, 0.45);
+}
+
 .chart-box {
   width: 100%;
-  height: 390px;
+  height: 420px;
   position: relative;
 }
 
@@ -1221,5 +1411,18 @@ select {
 
   .session-grid {
     grid-template-columns: 1fr 1fr;
+  }
+
+  .tv-chart-shell {
+    height: 420px;
+  }
+
+  .tv-chart-shell.expanded {
+    height: 540px;
+  }
+
+  .chart-header-actions {
+    width: 100%;
+    justify-content: space-between;
   }
 }
