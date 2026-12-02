@@ -843,6 +843,12 @@ select {
   color: var(--text-primary);
 }
 
+.chart-tool-btn.active {
+  border-color: rgba(229, 184, 75, 0.45);
+  background: rgba(229, 184, 75, 0.12);
+  color: var(--gold-primary);
+}
+
 .tv-level-strip {
   padding: 10px 16px;
   border-bottom: 1px solid var(--border-subtle);
@@ -939,9 +945,39 @@ select {
   text-underline-offset: 2px;
 }
 
+.vela-chart-shell {
+  width: 100%;
+  height: 540px;
+  background: #121721;
+  border-bottom-left-radius: var(--radius-lg);
+  border-bottom-right-radius: var(--radius-lg);
+  overflow: hidden;
+  position: relative;
+  transition: height 0.2s ease;
+}
+
+.vela-chart-shell.expanded {
+  height: 700px;
+}
+
+.vela-chart-host {
+  width: 100%;
+  height: 100%;
+}
+
+.vela-loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
 .tv-chart-shell {
   width: 100%;
-  height: 500px;
+  height: 540px;
   background: #121721;
   border-bottom-left-radius: var(--radius-lg);
   border-bottom-right-radius: var(--radius-lg);
@@ -950,7 +986,7 @@ select {
 }
 
 .tv-chart-shell.expanded {
-  height: 680px;
+  height: 700px;
 }
 
 .overlay-legend-bar {
@@ -1413,12 +1449,14 @@ select {
     grid-template-columns: 1fr 1fr;
   }
 
+  .vela-chart-shell,
   .tv-chart-shell {
-    height: 420px;
+    height: 440px;
   }
 
+  .vela-chart-shell.expanded,
   .tv-chart-shell.expanded {
-    height: 540px;
+    height: 580px;
   }
 
   .chart-header-actions {

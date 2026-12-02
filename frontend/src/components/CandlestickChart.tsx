@@ -1,20 +1,15 @@
-import { useEffect, useRef, useState } from 'react';
-import {
-  CandlestickSeries,
-  ColorType,
-  LineSeries,
-  LineStyle,
-  createChart,
-  type UTCTimestamp,
-} from 'lightweight-charts';
+import { Suspense, lazy, useState } from 'react';
 import {
   CandlestickChart as CandleIcon,
   Check,
   Copy,
   ExternalLink,
-  Layers,
+  Eye,
+  EyeOff,
+  Loader2,
   Maximize2,
   Minimize2,
+  Sparkles,
 } from 'lucide-react';
 import type { SignalAnalysis } from '../types/trading';
 import {
@@ -23,20 +18,22 @@ import {
   getTradingViewSymbol,
 } from './TradingViewChart';
 
-type ChartMode = 'tradingview' | 'overlay';
+const LazyVelaChart = lazy(() => import('./VelaChart'));
 
-const CHART_MODE_STORAGE_KEY = 'signalcerdas_chart_mode';
+type ChartMode = 'vela' | 'tradingview';
+
+const CHART_MODE_STORAGE_KEY = 'signalcerdas_chart_mode_v2';
 
 function loadSavedChartMode(): ChartMode {
   try {
     const saved = window.localStorage.getItem(CHART_MODE_STORAGE_KEY);
-    if (saved === 'tradingview' || saved === 'overlay') {
+    if (saved === 'vela' || saved === 'tradingview') {
       return saved;
     }
   } catch {
     // Ignore storage errors in restricted contexts
   }
-  return 'tradingview';
+  return 'vela';
 }
 
 interface CandlestickChartProps {
@@ -51,13 +48,16 @@ interface QuickLevelItem {
 }
 
 export function CandlestickChart({ signal }: CandlestickChartProps) {
-  const containerRef = useRef<HTMLDivElement | null>(null);
   const [chartMode, setChartMode] = useState<ChartMode>(() => loadSavedChartMode());
+  const [showSignalLevels, setShowSignalLevels] = useState(true);
   const [expanded, setExpanded] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
   const tvSymbol = getTradingViewSymbol(signal.instrument);
-  const tvExternalUrl = getTradingViewExternalUrl(signal.instrument, signal.timeframe || signal.style);
+  const tvExternalUrl = getTradingViewExternalUrl(
+    signal.instrument,
+    signal.timeframe || signal.style,
+  );
 
   const handleModeChange = (mode: ChartMode) => {
     setChartMode(mode);
@@ -77,182 +77,9 @@ export function CandlestickChart({ signal }: CandlestickChartProps) {
         setCopiedId((prev) => (prev === id ? null : prev));
       }, 1500);
     } catch {
-      // Fallback for older/non-HTTPS contexts
       setCopiedId(null);
     }
   };
-
-  useEffect(() => {
-    if (chartMode !== 'overlay') return;
-    const el = containerRef.current;
-    if (!el || signal.candles.length === 0) return;
-
-    const chart = createChart(el, {
-      layout: {
-        background: { type: ColorType.Solid, color: '#121721' },
-        textColor: '#98a4b8',
-        fontFamily: "'JetBrains Mono', monospace",
-        fontSize: 11,
-      },
-      grid: {
-        vertLines: { color: 'rgba(255, 255, 255, 0.04)' },
-        horzLines: { color: 'rgba(255, 255, 255, 0.05)' },
-      },
-      crosshair: {
-        vertLine: { color: 'rgba(229, 184, 75, 0.45)', labelBackgroundColor: '#1d2636' },
-        horzLine: { color: 'rgba(229, 184, 75, 0.45)', labelBackgroundColor: '#1d2636' },
-      },
-      rightPriceScale: {
-        borderColor: 'rgba(255, 255, 255, 0.08)',
-      },
-      timeScale: {
-        borderColor: 'rgba(255, 255, 255, 0.08)',
-        timeVisible: true,
-        secondsVisible: false,
-      },
-      width: el.clientWidth,
-      height: 420,
-    });
-
-    const priceFormat = {
-      type: 'price' as const,
-      precision: signal.decimals,
-      minMove: Number((1 / Math.pow(10, signal.decimals)).toFixed(signal.decimals)),
-    };
-
-    const candleSeries = chart.addSeries(CandlestickSeries, {
-      upColor: '#22c985',
-      downColor: '#f25c5c',
-      borderVisible: false,
-      wickUpColor: '#22c985',
-      wickDownColor: '#f25c5c',
-      priceFormat,
-    });
-
-    candleSeries.setData(
-      signal.candles.map((c) => ({
-        time: c.time as UTCTimestamp,
-        open: c.open,
-        high: c.high,
-        low: c.low,
-        close: c.close,
-      })),
-    );
-
-    if (signal.ema20_series.length > 0) {
-      const ema20 = chart.addSeries(LineSeries, {
-        color: '#e5b84b',
-        lineWidth: 2,
-        priceLineVisible: false,
-        lastValueVisible: false,
-        priceFormat,
-      });
-      ema20.setData(
-        signal.ema20_series.map((p) => ({
-          time: p.time as UTCTimestamp,
-          value: p.value,
-        })),
-      );
-    }
-
-    if (signal.ema50_series.length > 0) {
-      const ema50 = chart.addSeries(LineSeries, {
-        color: '#60a5fa',
-        lineWidth: 2,
-        priceLineVisible: false,
-        lastValueVisible: false,
-        priceFormat,
-      });
-      ema50.setData(
-        signal.ema50_series.map((p) => ({
-          time: p.time as UTCTimestamp,
-          value: p.value,
-        })),
-      );
-    }
-
-    // Signal level overlays
-    if (signal.entry !== null) {
-      candleSeries.createPriceLine({
-        price: signal.entry,
-        color: '#60a5fa',
-        lineWidth: 2,
-        lineStyle: LineStyle.Solid,
-        axisLabelVisible: true,
-        title: `ENTRY (${signal.direction})`,
-      });
-    }
-
-    if (signal.stop_loss !== null) {
-      candleSeries.createPriceLine({
-        price: signal.stop_loss,
-        color: '#f25c5c',
-        lineWidth: 2,
-        lineStyle: LineStyle.Dashed,
-        axisLabelVisible: true,
-        title: 'STOP LOSS',
-      });
-    }
-
-    if (signal.take_profit_1 !== null) {
-      candleSeries.createPriceLine({
-        price: signal.take_profit_1,
-        color: '#22c985',
-        lineWidth: 1,
-        lineStyle: LineStyle.Dashed,
-        axisLabelVisible: true,
-        title: 'TP 1',
-      });
-    }
-
-    if (signal.take_profit_2 !== null) {
-      candleSeries.createPriceLine({
-        price: signal.take_profit_2,
-        color: '#10b981',
-        lineWidth: 2,
-        lineStyle: LineStyle.Solid,
-        axisLabelVisible: true,
-        title: 'TP 2',
-      });
-    }
-
-    // Nearest structural support & resistance
-    if (signal.structure.nearest_support !== null) {
-      candleSeries.createPriceLine({
-        price: signal.structure.nearest_support,
-        color: 'rgba(34, 201, 133, 0.45)',
-        lineWidth: 1,
-        lineStyle: LineStyle.Dotted,
-        axisLabelVisible: true,
-        title: 'Support',
-      });
-    }
-
-    if (signal.structure.nearest_resistance !== null) {
-      candleSeries.createPriceLine({
-        price: signal.structure.nearest_resistance,
-        color: 'rgba(242, 92, 92, 0.45)',
-        lineWidth: 1,
-        lineStyle: LineStyle.Dotted,
-        axisLabelVisible: true,
-        title: 'Resistance',
-      });
-    }
-
-    chart.timeScale().fitContent();
-
-    const ro = new ResizeObserver(() => {
-      if (containerRef.current) {
-        chart.applyOptions({ width: containerRef.current.clientWidth });
-      }
-    });
-    ro.observe(el);
-
-    return () => {
-      ro.disconnect();
-      chart.remove();
-    };
-  }, [signal, chartMode]);
 
   const quickLevels: QuickLevelItem[] = [];
   if (signal.entry !== null) {
@@ -297,20 +124,30 @@ export function CandlestickChart({ signal }: CandlestickChartProps) {
             Grafik {signal.instrument} · {signal.timeframe}
           </h3>
           <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 2 }}>
-            {chartMode === 'tradingview' ? (
+            {chartMode === 'vela' ? (
               <>
-                TradingView Spot Live ({tvSymbol}) · WIB · Toolbar Gambar &amp; Indikator Aktif
+                Vela™ by LuxAlgo (WebGL2 · WIB) · {signal.data_source} · Update{' '}
+                {signal.fetched_at_wib}
               </>
             ) : (
               <>
-                Sumber: {signal.data_source} · Update {signal.fetched_at_wib}
+                TradingView Spot Live ({tvSymbol}) · WIB · Toolbar Gambar &amp; Indikator Aktif
               </>
             )}
           </div>
         </div>
 
         <div className="chart-header-actions">
-          <div className="chart-mode-switch" role="group" aria-label="Pilih mode grafik">
+          <div className="chart-mode-switch" role="group" aria-label="Pilih mesin grafik">
+            <button
+              id="btn-chart-mode-vela"
+              type="button"
+              className={`chart-mode-btn ${chartMode === 'vela' ? 'active' : ''}`}
+              onClick={() => handleModeChange('vela')}
+            >
+              <Sparkles size={13} />
+              <span>Vela LuxAlgo</span>
+            </button>
             <button
               id="btn-chart-mode-tv"
               type="button"
@@ -318,31 +155,47 @@ export function CandlestickChart({ signal }: CandlestickChartProps) {
               onClick={() => handleModeChange('tradingview')}
             >
               <CandleIcon size={13} />
-              <span>TradingView Live</span>
-            </button>
-            <button
-              id="btn-chart-mode-overlay"
-              type="button"
-              className={`chart-mode-btn ${chartMode === 'overlay' ? 'active' : ''}`}
-              onClick={() => handleModeChange('overlay')}
-            >
-              <Layers size={13} />
-              <span>Overlay Sinyal AI</span>
+              <span>TradingView Spot</span>
             </button>
           </div>
 
-          {chartMode === 'tradingview' && (
-            <div className="chart-tv-tools">
+          <div className="chart-tv-tools">
+            {chartMode === 'vela' && (
               <button
-                id="btn-tv-expand"
+                id="btn-vela-toggle-levels"
                 type="button"
-                className="chart-tool-btn"
-                title={expanded ? 'Kembalikan tinggi normal' : 'Perluas tinggi chart'}
-                onClick={() => setExpanded((prev) => !prev)}
+                className={`chart-tool-btn ${showSignalLevels ? 'active' : ''}`}
+                title="Tampilkan atau sembunyikan garis otomatis Entry/SL/TP/S&R di chart Vela"
+                onClick={() => setShowSignalLevels((prev) => !prev)}
               >
-                {expanded ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
-                <span>{expanded ? 'Normal' : 'Perluas'}</span>
+                {showSignalLevels ? <Eye size={13} /> : <EyeOff size={13} />}
+                <span>Level AI</span>
               </button>
+            )}
+
+            <button
+              id="btn-chart-expand"
+              type="button"
+              className="chart-tool-btn"
+              title={expanded ? 'Kembalikan tinggi normal' : 'Perluas tinggi chart'}
+              onClick={() => setExpanded((prev) => !prev)}
+            >
+              {expanded ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
+              <span>{expanded ? 'Normal' : 'Perluas'}</span>
+            </button>
+
+            {chartMode === 'vela' ? (
+              <a
+                className="chart-tool-btn"
+                href="https://vela.luxalgo.com/chart"
+                target="_blank"
+                rel="noopener noreferrer"
+                title="Buka platform penuh Vela by LuxAlgo"
+              >
+                <ExternalLink size={13} />
+                <span>Vela Web</span>
+              </a>
+            ) : (
               <a
                 className="chart-tool-btn"
                 href={tvExternalUrl}
@@ -353,89 +206,81 @@ export function CandlestickChart({ signal }: CandlestickChartProps) {
                 <ExternalLink size={13} />
                 <span>TradingView</span>
               </a>
-            </div>
-          )}
+            )}
+          </div>
         </div>
       </div>
 
-      {chartMode === 'tradingview' ? (
-        <>
-          {quickLevels.length > 0 && (
-            <div className="tv-level-strip" aria-label="Level sinyal cepat untuk disalin">
-              <div className="tv-level-chips">
-                {quickLevels.map((lvl) => (
-                  <button
-                    key={lvl.id}
-                    type="button"
-                    className={`tv-level-chip tone-${lvl.tone}`}
-                    onClick={() => void handleCopyPrice(lvl.id, lvl.price)}
-                    title={`Klik untuk menyalin ${lvl.label}: ${lvl.price.toFixed(signal.decimals)}`}
-                  >
-                    <span className="tv-level-label">{lvl.label}</span>
-                    <span className="tv-level-price">{lvl.price.toFixed(signal.decimals)}</span>
-                    {copiedId === lvl.id ? (
-                      <Check size={12} className="tv-copy-ok" />
-                    ) : (
-                      <Copy size={11} className="tv-copy-icon" />
-                    )}
-                  </button>
-                ))}
-              </div>
-              <div className="tv-level-hint">
+      {quickLevels.length > 0 && (
+        <div className="tv-level-strip" aria-label="Level sinyal cepat untuk disalin">
+          <div className="tv-level-chips">
+            {quickLevels.map((lvl) => (
+              <button
+                key={lvl.id}
+                type="button"
+                className={`tv-level-chip tone-${lvl.tone}`}
+                onClick={() => void handleCopyPrice(lvl.id, lvl.price)}
+                title={`Klik untuk menyalin ${lvl.label}: ${lvl.price.toFixed(signal.decimals)}`}
+              >
+                <span className="tv-level-label">{lvl.label}</span>
+                <span className="tv-level-price">{lvl.price.toFixed(signal.decimals)}</span>
+                {copiedId === lvl.id ? (
+                  <Check size={12} className="tv-copy-ok" />
+                ) : (
+                  <Copy size={11} className="tv-copy-icon" />
+                )}
+              </button>
+            ))}
+          </div>
+          <div className="tv-level-hint">
+            {chartMode === 'vela' ? (
+              <>
+                Klik angka untuk salin ke MT4/MT5 · Garis Entry/SL/TP/S&amp;R &amp; EMA 20/50
+                tergambar otomatis di Vela (70+ indikator &amp; Order Block/FVG/Fibonacci di
+                toolbar).
+              </>
+            ) : (
+              <>
                 Klik angka untuk menyalin harga ke MT4/MT5 · Pilih{' '}
                 <button
                   type="button"
                   className="inline-link-btn"
-                  onClick={() => handleModeChange('overlay')}
+                  onClick={() => handleModeChange('vela')}
                 >
-                  Overlay Sinyal AI
+                  Vela LuxAlgo
                 </button>{' '}
-                untuk melihat garis Entry/SL/TP otomatis.
-              </div>
-            </div>
-          )}
+                untuk melihat garis Entry/SL/TP/S&amp;R tergambar otomatis di chart.
+              </>
+            )}
+          </div>
+        </div>
+      )}
 
-          <TradingViewChart
-            instrument={signal.instrument}
-            style={signal.style}
-            timeframe={signal.timeframe}
+      {chartMode === 'vela' ? (
+        <Suspense
+          fallback={
+            <div className={`vela-chart-shell vela-loading ${expanded ? 'expanded' : ''}`}>
+              <Loader2 size={22} className="spinner" />
+              <span>Memuat engine Vela™ by LuxAlgo (WebGL2)...</span>
+            </div>
+          }
+        >
+          <LazyVelaChart
+            signal={signal}
+            showSignalLevels={showSignalLevels}
             expanded={expanded}
           />
-        </>
+        </Suspense>
       ) : (
-        <>
-          <div className="overlay-legend-bar">
-            <div className="chart-legend">
-              <span className="legend-dot">
-                <span className="legend-swatch" style={{ background: '#e5b84b' }} />
-                EMA 20
-              </span>
-              <span className="legend-dot">
-                <span className="legend-swatch" style={{ background: '#60a5fa' }} />
-                EMA 50
-              </span>
-              {signal.direction !== 'WAIT' && (
-                <>
-                  <span className="legend-dot">
-                    <span className="legend-swatch" style={{ background: '#f25c5c' }} />
-                    SL
-                  </span>
-                  <span className="legend-dot">
-                    <span className="legend-swatch" style={{ background: '#22c985' }} />
-                    TP 1 / TP 2
-                  </span>
-                </>
-              )}
-              <span className="legend-dot">
-                <span className="legend-swatch" style={{ background: 'rgba(148, 163, 184, 0.7)' }} />
-                Support / Resistance
-              </span>
-            </div>
-          </div>
-          <div className="chart-box" ref={containerRef} />
-        </>
+        <TradingViewChart
+          instrument={signal.instrument}
+          style={signal.style}
+          timeframe={signal.timeframe}
+          expanded={expanded}
+        />
       )}
     </div>
   );
 }
+
 
